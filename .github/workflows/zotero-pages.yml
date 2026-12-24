@@ -27,10 +27,11 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Install R dependencies
+      - name: Install R dependencies and Pandoc
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
+            pandoc \
             r-base-core \
             r-cran-httr2 \
             r-cran-jsonlite
@@ -46,6 +47,7 @@ jobs:
           mkdir _site
           git archive HEAD | tar -x -C _site
           rm -rf _site/.github _site/scripts _site/.gitignore _site/.DS_Store
+          rm -f _site/projects-awards.md
           cp index.html _site/index.html
       - name: Create standalone WordPress bibliography
         run: |
@@ -81,13 +83,38 @@ jobs:
               sections.append(f'<section><h2>{label}</h2><ul lang="en">{rows}</ul></section>')
               en_label = {expected[0]: '【Peer-Reviewed Articles】', expected[1]: '【Other Publications】'}[title]
               english.append(f'<section><h2>{en_label}</h2><ul lang="en">{rows}</ul></section>')
+          import subprocess
+
+          # Shared Markdown. An optional trailing <!-- en: ... --> translates that line.
+          source_md = Path('projects-awards.md').read_text(encoding='utf-8')
+          def profile_sections(language):
+              lines = []
+              for line in source_md.splitlines():
+                  translated = re.fullmatch(r'(## |- )(.+?)\s+<!-- en: (.+?) -->\s*', line)
+                  if translated:
+                      line = translated[1] + translated[3 if language == 'en' else 2]
+                  elif '<!-- en:' in line:
+                      raise SystemExit('Check the English translation in projects-awards.md')
+                  lines.append(line)
+              fragment = subprocess.run(
+                  ['pandoc', '--from=gfm-raw_html', '--to=html5', '--wrap=none', '--strip-comments'],
+                  input='\n'.join(lines), encoding='utf-8', capture_output=True, check=True
+              ).stdout
+              parts = re.split(r'<h2(?: [^>]*)?>', fragment)
+              if len(parts) != 3 or any('<li>' not in part for part in parts[1:]):
+                  raise SystemExit('Expected two ## headings with nonempty lists in projects-awards.md')
+              return ['<section><h2>' + part.replace('Ho, J.C.', '<u>Ho, J.C.</u>') + '</section>'
+                      for part in parts[1:]]
+
+          sections.extend(profile_sections('zh'))
+          english.extend(profile_sections('en'))
           template = """<!doctype html>
           <html lang="zh-Hant-TW"><head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
           <meta name="referrer" content="no-referrer">
           <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-          <title>何俊霆｜學術著作</title>
+          <title>何俊霆｜著作、計劃案與榮譽</title>
           <base target="_blank">
           <style>
           html,body{background:transparent;margin:0;padding:0}
@@ -104,7 +131,7 @@ jobs:
           </style></head><body><main>
           """
           Path('_site/publications.html').write_text(template + '\n'.join(sections) + '</main></body></html>',encoding='utf-8')
-          en_template = template.replace('lang="zh-Hant-TW"', 'lang="en"').replace('何俊霆｜學術著作', 'Justin Chun-ting Ho | Publications')
+          en_template = template.replace('lang="zh-Hant-TW"', 'lang="en"').replace('何俊霆｜著作、計劃案與榮譽', 'Justin Chun-ting Ho | Publications, Projects and Honors')
           Path('_site/publications-en.html').write_text(en_template + '\n'.join(english) + '</main></body></html>',encoding='utf-8')
           PY
       - uses: actions/upload-artifact@v4
