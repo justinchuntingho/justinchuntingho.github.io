@@ -1,0 +1,72 @@
+name: Zotero publications and Pages
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Build a preview without deploying
+        type: boolean
+        default: true
+  schedule:
+    - cron: '17 2 * * 1'
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zotero-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install R and httr2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends r-base-core r-cran-httr2
+      - name: Render publication lists
+        env:
+          ZOTERO_API_KEY: ${{ secrets.ZOTERO_API_KEY }}
+          ZOTERO_USER_ID: ${{ vars.ZOTERO_USER_ID }}
+          ZOTERO_JOURNALS: ${{ vars.ZOTERO_JOURNALS }}
+          ZOTERO_REVIEWS: ${{ vars.ZOTERO_REVIEWS }}
+          ZOTERO_OTHERS: ${{ vars.ZOTERO_OTHERS }}
+          ZOTERO_PRESENTATIONS: ${{ vars.ZOTERO_PRESENTATIONS }}
+        run: Rscript --vanilla scripts/update_publications.R
+      - name: Stage static site
+        run: |
+          mkdir _site
+          git archive HEAD | tar -x -C _site
+          rm -rf _site/.github _site/scripts _site/.gitignore _site/.DS_Store
+          cp index.html _site/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-preview
+          path: _site/
+          retention-days: 3
+      - uses: actions/upload-pages-artifact@v4
+        if: vars.ZOTERO_PUBLISH == 'true' && inputs.preview != true
+        with:
+          path: _site
+
+  deploy:
+    if: vars.ZOTERO_PUBLISH == 'true' && inputs.preview != true
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish site
+        id: deployment
+        uses: actions/deploy-pages@v4
