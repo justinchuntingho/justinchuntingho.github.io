@@ -47,6 +47,54 @@ jobs:
           git archive HEAD | tar -x -C _site
           rm -rf _site/.github _site/scripts _site/.gitignore _site/.DS_Store
           cp index.html _site/index.html
+      - name: Create standalone WordPress bibliography
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          source = Path('_site/index.html').read_text(encoding='utf-8')
+          section = re.search(r'<section id="publications"[^>]*>(.*?)</section>', source, re.S)
+          if not section:
+              raise SystemExit('Missing publications section')
+          groups = re.findall(r'<h3>(.*?)</h3>\s*<ul>(.*?)</ul>', section[1], re.S)
+          expected = ['Peer Reviewed Journals and Conference Proceedings', 'Other Publications']
+          if [title for title, _ in groups] != expected:
+              raise SystemExit('Check the two publication headings in index.html')
+          sections = []
+          for title, rows in groups:
+              count = rows.count('<li>')
+              if not count:
+                  raise SystemExit('Empty list: ' + title)
+              print(title, count)
+              sections.append(f'<section><h2>{title}</h2><ul role="list">{rows}</ul></section>')
+          template = """<!doctype html>
+          <html lang="en"><head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta name="referrer" content="no-referrer">
+          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+          <title>Publications · Justin Chun-ting Ho</title>
+          <base target="_blank">
+          <style>
+          body{margin:0 auto;max-width:54rem;padding:clamp(.75rem,3vw,2rem);color:#203344;background:white;font:1.06rem/1.6 Georgia,serif;overflow-wrap:anywhere}
+          h1,h2{font-family:system-ui,sans-serif;line-height:1.25;text-wrap:balance}
+          h1{font-size:1.65rem;margin:0 0 1.6rem}
+          h1 small{display:block;font-size:1rem;font-weight:400;margin-top:.35rem}
+          h2{font-size:1.2rem;color:#145c62;margin:0 0 .7rem;border-bottom:2px solid;padding-bottom:.65rem}
+          section+section{margin-top:2.4rem}
+          ul{list-style:none;padding:0;margin:0}
+          li{padding:.9rem 0}
+          li+li{border-top:1px solid #dce4e7}
+          .csl-bib-body{line-height:inherit!important;text-indent:0!important;padding-left:0!important}
+          a{color:#005e80;text-underline-offset:.18em}
+          a:focus-visible{outline:2px solid #b54b12}
+          @media print{li{break-inside:avoid}}
+          </style></head>
+          <body><main><h1>Publications <small>Justin Chun-ting Ho</small></h1>
+          """
+          Path('_site/publications.html').write_text(template + '\n'.join(sections) + '</main></body></html>',encoding='utf-8')
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: website-preview
