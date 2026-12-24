@@ -40,7 +40,6 @@ jobs:
           ZOTERO_USER_ID: ${{ vars.ZOTERO_USER_ID }}
           ZOTERO_JOURNALS: ${{ vars.ZOTERO_JOURNALS }}
           ZOTERO_OTHERS: ${{ vars.ZOTERO_OTHERS }}
-          ZOTERO_PRESENTATIONS: ${{ vars.ZOTERO_PRESENTATIONS }}
         run: Rscript --vanilla scripts/update_publications.R
       - name: Stage static site
         run: |
