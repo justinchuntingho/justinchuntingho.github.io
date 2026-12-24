@@ -62,38 +62,50 @@ jobs:
           if [title for title, _ in groups] != expected:
               raise SystemExit('Check the two publication headings in index.html')
           sections = []
+          english = []
           for title, rows in groups:
               count = rows.count('<li>')
               if not count:
                   raise SystemExit('Empty list: ' + title)
               print(title, count)
-              sections.append(f'<section><h2>{title}</h2><ul role="list">{rows}</ul></section>')
+              label = {expected[0]: '【期刊與會議論文】', expected[1]: '【其他著作】'}[title]
+              # Underline only the author's name in the author list, before the year.
+              def mark_author(item):
+                  year = re.search(r'\((?:[12][0-9]{3}[a-z]?|n\.d\.|in press)\)', item)
+                  if not year:
+                      return item
+                  authors = re.sub(r'(?<!\w)Ho,\s*J\.(?:\s*C\.(?:-T\.)?)?(?=,|\s|$)',r'<u>\g<0></u>',item[:year.start()])
+                  return authors + item[year.start():]
+              rows = '<li>'.join(mark_author(item) for item in rows.split('<li>'))
+              rows = rows.replace('<a href=', '<a rel="noopener noreferrer" href=')
+              sections.append(f'<section><h2>{label}</h2><ul lang="en">{rows}</ul></section>')
+              en_label = {expected[0]: '【Peer-Reviewed Articles】', expected[1]: '【Other Publications】'}[title]
+              english.append(f'<section><h2>{en_label}</h2><ul lang="en">{rows}</ul></section>')
           template = """<!doctype html>
-          <html lang="en"><head>
+          <html lang="zh-Hant-TW"><head>
           <meta charset="utf-8">
           <meta name="viewport" content="width=device-width, initial-scale=1">
           <meta name="referrer" content="no-referrer">
           <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
-          <title>Publications · Justin Chun-ting Ho</title>
+          <title>何俊霆｜學術著作</title>
           <base target="_blank">
           <style>
-          body{margin:0 auto;max-width:54rem;padding:clamp(.75rem,3vw,2rem);color:#203344;background:white;font:1.06rem/1.6 Georgia,serif;overflow-wrap:anywhere}
-          h1,h2{font-family:system-ui,sans-serif;line-height:1.25;text-wrap:balance}
-          h1{font-size:1.65rem;margin:0 0 1.6rem}
-          h1 small{display:block;font-size:1rem;font-weight:400;margin-top:.35rem}
-          h2{font-size:1.2rem;color:#145c62;margin:0 0 .7rem;border-bottom:2px solid;padding-bottom:.65rem}
-          section+section{margin-top:2.4rem}
-          ul{list-style:none;padding:0;margin:0}
-          li{padding:.9rem 0}
-          li+li{border-top:1px solid #dce4e7}
-          .csl-bib-body{line-height:inherit!important;text-indent:0!important;padding-left:0!important}
-          a{color:#005e80;text-underline-offset:.18em}
-          a:focus-visible{outline:2px solid #b54b12}
+          html,body{background:transparent;margin:0;padding:0}
+          body{font:400 16px/1.7 sans-serif,"Noto Sans TC";letter-spacing:.5px;color:#4d4d4d;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+          h2{margin:0 0 1.2em;font:inherit;font-weight:700}
+          ul{list-style:disc outside;margin:0;padding-inline-start:40px}
+          li{margin:0;padding:0}
+          section+section{margin-top:1em}
+          .csl-bib-body,.csl-entry{line-height:inherit!important;text-indent:0!important;padding:0!important;margin:0!important}
+          a{color:inherit;text-decoration:none;transition:color .3s}
+          a:hover,a:focus-visible{color:#33b6d9;text-decoration:underline}
+          a:focus-visible{outline:2px solid #14798f}
           @media print{li{break-inside:avoid}}
-          </style></head>
-          <body><main><h1>Publications <small>Justin Chun-ting Ho</small></h1>
+          </style></head><body><main>
           """
           Path('_site/publications.html').write_text(template + '\n'.join(sections) + '</main></body></html>',encoding='utf-8')
+          en_template = template.replace('lang="zh-Hant-TW"', 'lang="en"').replace('何俊霆｜學術著作', 'Justin Chun-ting Ho | Publications')
+          Path('_site/publications-en.html').write_text(en_template + '\n'.join(english) + '</main></body></html>',encoding='utf-8')
           PY
       - uses: actions/upload-artifact@v4
         with:
