@@ -27,16 +27,18 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Install R and httr2
+      - name: Install R dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends r-base-core r-cran-httr2
+          sudo apt-get install -y --no-install-recommends \
+            r-base-core \
+            r-cran-httr2 \
+            r-cran-jsonlite
       - name: Render publication lists
         env:
           ZOTERO_API_KEY: ${{ secrets.ZOTERO_API_KEY }}
           ZOTERO_USER_ID: ${{ vars.ZOTERO_USER_ID }}
           ZOTERO_JOURNALS: ${{ vars.ZOTERO_JOURNALS }}
-          ZOTERO_REVIEWS: ${{ vars.ZOTERO_REVIEWS }}
           ZOTERO_OTHERS: ${{ vars.ZOTERO_OTHERS }}
           ZOTERO_PRESENTATIONS: ${{ vars.ZOTERO_PRESENTATIONS }}
         run: Rscript --vanilla scripts/update_publications.R
